@@ -16,20 +16,20 @@ function formatClock(ms: number): string {
   if (date.toDateString() === now.toDateString()) return time
   const tomorrow = new Date(now)
   tomorrow.setDate(tomorrow.getDate() + 1)
-  if (date.toDateString() === tomorrow.toDateString()) return `明天 ${time}`
+  if (date.toDateString() === tomorrow.toDateString()) return `tomorrow ${time}`
   return `${date.getMonth() + 1}/${date.getDate()} ${time}`
 }
 
 function formatAgo(ms: number): string {
-  if (ms <= 0) return "尚无数据"
+  if (ms <= 0) return "no data yet"
   const seconds = Math.max(0, Math.floor((Date.now() - ms) / 1000))
-  if (seconds < 15) return "刚刚"
-  if (seconds < 60) return `${seconds} 秒前`
+  if (seconds < 15) return "just now"
+  if (seconds < 60) return `${seconds}s ago`
   const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes} 分钟前`
+  if (minutes < 60) return `${minutes}m ago`
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours} 小时前`
-  return `${Math.floor(hours / 24)} 天前`
+  if (hours < 24) return `${hours}h ago`
+  return `${Math.floor(hours / 24)}d ago`
 }
 
 function levelColor(theme: AnyRecord, w: QuotaWindow): string {
@@ -76,12 +76,12 @@ export default Plugin.define({
       try {
         const result = await rpc.refresh({})
         if (result != null && typeof result === "object") setQuota(result as QuotaState)
-        context.ui.toast.show({ title: "GWDG 配额", message: "已刷新（消耗 1 次调用）", variant: "success" })
+        context.ui.toast.show({ title: "GWDG quota", message: "Refreshed (used 1 API call)", variant: "success" })
       } catch (error) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const err = error as AnyRecord
         const message = err?.body?.data?.message ?? err?.data?.message ?? err?.message ?? String(error)
-        context.ui.toast.show({ title: "GWDG 配额", message: `刷新失败: ${message}`, variant: "error" })
+        context.ui.toast.show({ title: "GWDG quota", message: `Refresh failed: ${message}`, variant: "error" })
       } finally {
         setRefreshing(false)
       }
@@ -130,20 +130,20 @@ export default Plugin.define({
         commands: [
           {
             id: "gwdg-quota.refresh",
-            title: "刷新配额（消耗 1 次调用）",
+            title: "Refresh quota (uses 1 API call)",
             bind: "r",
             run: () => void refresh(),
           },
         ],
       }))
       const rows: Array<{ label: string; get: () => QuotaWindow | undefined }> = [
-        { label: "10 秒窗口", get: () => quota().windows["10s"] },
-        { label: "小时窗口", get: () => quota().windows.hour },
-        { label: "天窗口  ", get: () => quota().windows.day },
+        { label: "10s window", get: () => quota().windows["10s"] },
+        { label: "Hour window", get: () => quota().windows.hour },
+        { label: "Day window  ", get: () => quota().windows.day },
       ]
       return (
         <box flexDirection="column" padding={1}>
-          <text fg={theme.text?.base}>GWDG SAIA 剩余调用次数</text>
+          <text fg={theme.text?.base}>GWDG SAIA remaining calls</text>
           <text> </text>
           {rows.map((row) => (
             <box flexDirection="row">
@@ -153,15 +153,15 @@ export default Plugin.define({
                   <box flexDirection="row">
                     <text fg={levelColor(theme, w())}>{bar(w())}</text>
                     <text fg={levelColor(theme, w())}>{`  ${w().remaining}/${w().limit}`}</text>
-                    <text fg={theme.text?.muted}>{`  重置于 ${formatClock(w().resetAt)}`}</text>
+                    <text fg={theme.text?.muted}>{`  resets at ${formatClock(w().resetAt)}`}</text>
                   </box>
                 )}
               </Show>
             </box>
           ))}
           <text> </text>
-          <text fg={theme.text?.muted}>{`上次更新: ${formatAgo(quota().updatedAt)}（每次 API 调用后自动跟踪）`}</text>
-          <text fg={theme.text?.muted}>{refreshing() ? "正在刷新…" : "r 刷新（消耗 1 次调用）  ·  esc 关闭"}</text>
+          <text fg={theme.text?.muted}>{`Last update: ${formatAgo(quota().updatedAt)} (tracked automatically after each API call)`}</text>
+          <text fg={theme.text?.muted}>{refreshing() ? "Refreshing…" : "r refresh (uses 1 call)  ·  esc close"}</text>
         </box>
       )
     }
@@ -176,7 +176,7 @@ export default Plugin.define({
       commands: [
         {
           id: "gwdg-quota.show",
-          title: "GWDG API 剩余调用次数",
+          title: "GWDG API remaining calls",
           group: "GWDG",
           palette: true,
           slash: { name: "quota", arguments: true },

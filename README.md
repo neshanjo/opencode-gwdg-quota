@@ -13,7 +13,7 @@ GWDG SAIA charges per request (10 per 10s, 400 per hour, 800 per day by default)
 - **Desktop pill** — a pill above the composer in OpenCode Desktop with color-coded levels (green / yellow under 50% / red under 25%); click it for details and reset times.
 - **`/quota` command** — refresh on demand with one minimal probe request (`max_tokens=1`, uses 1 of your requests).
 - **Cross-project** — state is shared across all project directories, persisted across restarts.
-- **Localized** — English and Chinese UI, following your app language.
+- **English UI** — status bar, `/quota` dialog, and toasts.
 
 ## Requirements
 
