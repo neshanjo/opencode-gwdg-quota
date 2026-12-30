@@ -12,12 +12,10 @@ const EMPTY: QuotaState = { updatedAt: 0, windows: {} }
 function formatClock(ms: number): string {
   const date = new Date(ms)
   const now = new Date()
-  const time = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
+  const pad = (value: number) => String(value).padStart(2, "0")
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`
   if (date.toDateString() === now.toDateString()) return time
-  const tomorrow = new Date(now)
-  tomorrow.setDate(tomorrow.getDate() + 1)
-  if (date.toDateString() === tomorrow.toDateString()) return `tomorrow ${time}`
-  return `${date.getMonth() + 1}/${date.getDate()} ${time}`
+  return `${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${time}`
 }
 
 function formatAgo(ms: number): string {
@@ -139,7 +137,7 @@ export default Plugin.define({
       const rows: Array<{ label: string; get: () => QuotaWindow | undefined }> = [
         { label: "10s window", get: () => quota().windows["10s"] },
         { label: "Hour window", get: () => quota().windows.hour },
-        { label: "Day window  ", get: () => quota().windows.day },
+        { label: "Day window", get: () => quota().windows.day },
       ]
       return (
         <box flexDirection="column" padding={1}>
@@ -147,20 +145,25 @@ export default Plugin.define({
           <text> </text>
           {rows.map((row) => (
             <box flexDirection="row">
-              <text fg={theme.text?.base}>{`${row.label}  `}</text>
-              <Show when={row.get()} fallback={<text fg={theme.text?.muted}>--</text>}>
+              <text fg={theme.text?.base}>{row.label.padEnd(12)}</text>
+              <Show
+                when={row.get()}
+                fallback={<text fg={theme.text?.muted}>{`${"░".repeat(12)}  ${"--".padStart(9)}`}</text>}
+              >
                 {(w) => (
                   <box flexDirection="row">
                     <text fg={levelColor(theme, w())}>{bar(w())}</text>
-                    <text fg={levelColor(theme, w())}>{`  ${w().remaining}/${w().limit}`}</text>
-                    <text fg={theme.text?.muted}>{`  resets at ${formatClock(w().resetAt)}`}</text>
+                    <text fg={levelColor(theme, w())}>
+                      {`  ${String(w().remaining).padStart(4)}/${String(w().limit).padEnd(4)}`}
+                    </text>
+                    <text fg={theme.text?.muted}>{`  ${`resets ${formatClock(w().resetAt)}`.padEnd(18)}`}</text>
                   </box>
                 )}
               </Show>
             </box>
           ))}
           <text> </text>
-          <text fg={theme.text?.muted}>{`Last update: ${formatAgo(quota().updatedAt)} (tracked automatically after each API call)`}</text>
+          <text fg={theme.text?.muted}>{`Updated ${formatAgo(quota().updatedAt)} · tracked after each API call`}</text>
           <text fg={theme.text?.muted}>{refreshing() ? "Refreshing…" : "r refresh (uses 1 call)  ·  esc close"}</text>
         </box>
       )
