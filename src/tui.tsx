@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/solid */
-import { createSignal } from "solid-js"
+import { createSignal, Show } from "solid-js"
 import { Plugin } from "@opencode/plugin/tui"
 import { Quota } from "./rpc.js"
 import type { QuotaState, QuotaWindow } from "./rpc.js"
@@ -87,31 +87,41 @@ export default Plugin.define({
       }
     }
 
-    const StatusBar = () => {
+    // Hide the status bar entirely when the GWDG provider is not configured,
+    // and when the selected model belongs to another provider.
+    const visible = () => {
       const state = quota()
-      // Hide the status bar entirely when the GWDG provider is not configured.
-      if (state.providerConfigured === false) return null
-      // Hide when the currently selected model belongs to another provider.
+      if (state.providerConfigured === false) return false
       const model = context.ui.model.current()
-      if (model && state.providerID !== undefined && model.providerID !== state.providerID) return null
-      const hour = state.windows.hour
-      const day = state.windows.day
-      if (!hour && !day) {
-        return (
-          <text fg={theme.text?.muted}>&#9889; API --</text>
-        )
-      }
+      if (model && state.providerID !== undefined && model.providerID !== state.providerID) return false
+      return true
+    }
+
+    const StatusBar = () => {
+      if (!visible()) return null
       return (
-        <box flexDirection="row">
-          <text fg={theme.text?.muted}>&#9889; </text>
-          {hour ? (
-            <text fg={levelColor(theme, hour)}>
-              {`${hour.remaining}/${hour.limit}h`}
-              {day ? " " : ""}
-            </text>
-          ) : null}
-          {day ? <text fg={levelColor(theme, day)}>{`${day.remaining}/${day.limit}d`}</text> : null}
-        </box>
+        <Show when={visible()}>
+          <box flexDirection="row">
+            <text fg={theme.text?.muted}>&#9889; </text>
+            <Show
+              when={quota().windows.hour ?? quota().windows.day}
+              fallback={<text fg={theme.text?.muted}>API --</text>}
+            >
+              <box flexDirection="row">
+                <Show when={quota().windows.hour}>
+                  {(hour) => (
+                    <text fg={levelColor(theme, hour())}>
+                      {`${hour().remaining}/${hour().limit}h${quota().windows.day ? " " : ""}`}
+                    </text>
+                  )}
+                </Show>
+                <Show when={quota().windows.day}>
+                  {(day) => <text fg={levelColor(theme, day())}>{`${day().remaining}/${day().limit}d`}</text>}
+                </Show>
+              </box>
+            </Show>
+          </box>
+        </Show>
       )
     }
 
@@ -126,33 +136,31 @@ export default Plugin.define({
           },
         ],
       }))
-      const state = quota()
-      const rows: Array<{ label: string; w?: QuotaWindow }> = [
-        { label: "10 秒窗口", w: state.windows["10s"] },
-        { label: "小时窗口", w: state.windows.hour },
-        { label: "天窗口  ", w: state.windows.day },
+      const rows: Array<{ label: string; get: () => QuotaWindow | undefined }> = [
+        { label: "10 秒窗口", get: () => quota().windows["10s"] },
+        { label: "小时窗口", get: () => quota().windows.hour },
+        { label: "天窗口  ", get: () => quota().windows.day },
       ]
       return (
         <box flexDirection="column" padding={1}>
           <text fg={theme.text?.base}>GWDG SAIA 剩余调用次数</text>
           <text> </text>
-          {rows.map((row) =>
-            row.w ? (
-              <box flexDirection="row">
-                <text fg={theme.text?.base}>{`${row.label}  `}</text>
-                <text fg={levelColor(theme, row.w)}>{bar(row.w)}</text>
-                <text fg={levelColor(theme, row.w)}>{`  ${row.w.remaining}/${row.w.limit}`}</text>
-                <text fg={theme.text?.muted}>{`  重置于 ${formatClock(row.w.resetAt)}`}</text>
-              </box>
-            ) : (
-              <box flexDirection="row">
-                <text fg={theme.text?.muted}>{`${row.label}  `}</text>
-                <text fg={theme.text?.muted}>--</text>
-              </box>
-            ),
-          )}
+          {rows.map((row) => (
+            <box flexDirection="row">
+              <text fg={theme.text?.base}>{`${row.label}  `}</text>
+              <Show when={row.get()} fallback={<text fg={theme.text?.muted}>--</text>}>
+                {(w) => (
+                  <box flexDirection="row">
+                    <text fg={levelColor(theme, w())}>{bar(w())}</text>
+                    <text fg={levelColor(theme, w())}>{`  ${w().remaining}/${w().limit}`}</text>
+                    <text fg={theme.text?.muted}>{`  重置于 ${formatClock(w().resetAt)}`}</text>
+                  </box>
+                )}
+              </Show>
+            </box>
+          ))}
           <text> </text>
-          <text fg={theme.text?.muted}>{`上次更新: ${formatAgo(state.updatedAt)}（每次 API 调用后自动跟踪）`}</text>
+          <text fg={theme.text?.muted}>{`上次更新: ${formatAgo(quota().updatedAt)}（每次 API 调用后自动跟踪）`}</text>
           <text fg={theme.text?.muted}>{refreshing() ? "正在刷新…" : "r 刷新（消耗 1 次调用）  ·  esc 关闭"}</text>
         </box>
       )
